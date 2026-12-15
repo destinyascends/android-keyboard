@@ -41,6 +41,7 @@ public:
     llama_batch batch{};
 
     std::vector<float> embeddings;
+    void addEmbeddingRow(int token, float weight, float *dst) const;
 
     std::vector<float> encoder_weight = {};
     std::vector<float> encoder_bias = {};
