@@ -91,7 +91,10 @@ LanguageModel *LlamaAdapter::createLanguageModel(const std::string &modelPath) {
 
     adapter->batch = llama_batch_init(LLAMA_CONTEXT_SIZE, 0, 1);
 
-    if(adapter->metadata.HasFeature(FEATURE_EMBED_MIXING)) {
+    // The float32 copy of the whole embedding table costs n_embd*n_vocab*4 (~29 MiB).
+    // Only FEATURE_ENCODER needs direct row access; EMBED_MIXING rows are dequantized
+    // on demand via addEmbeddingRow().
+    if(adapter->metadata.HasFeature(FEATURE_EMBED_MIXING) && adapter->metadata.HasFeature(FEATURE_ENCODER)) {
         adapter->embeddings.resize(llama_n_embd(adapter->model) * llama_n_vocab(adapter->model));
 
         auto tensor = llama_get_model_tensor(adapter->model, "token_embd.weight");
@@ -120,6 +123,30 @@ LanguageModel *LlamaAdapter::createLanguageModel(const std::string &modelPath) {
     }
 
     return new LanguageModel(adapter);
+}
+
+// Adds weight * (embedding row for `token`) into dst[0..n_embd). Dequantizes the
+// one row on the fly instead of holding a float32 copy of the whole table.
+void LlamaAdapter::addEmbeddingRow(int token, float weight, float *dst) const {
+    const int n_embd = llama_n_embd(model);
+    const int n_vocab = llama_n_vocab(model);
+    if(token < 0 || token >= n_vocab) return;
+
+    auto tensor = llama_get_model_tensor(model, "token_embd.weight");
+    if(!tensor) return;
+
+    const size_t row_bytes = (size_t)n_embd / (size_t)ggml_blck_size(tensor->type)
+                             * ggml_type_size(tensor->type);
+    const char *src = (const char *)tensor->data + (size_t)token * row_bytes;
+
+    if(tensor->type == GGML_TYPE_F32) {
+        const float *f = (const float *)src;
+        for(int i = 0; i < n_embd; i++) dst[i] += f[i] * weight;
+    } else {
+        std::vector<float> row(n_embd);
+        ggml_internal_get_type_traits(tensor->type).to_float(src, row.data(), n_embd);
+        for(int i = 0; i < n_embd; i++) dst[i] += row[i] * weight;
+    }
 }
 
 LlamaAdapter::LlamaAdapter() = default;
