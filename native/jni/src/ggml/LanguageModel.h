@@ -25,7 +25,7 @@
 
 class LanguageModel;
 
-#define LLAMA_CONTEXT_SIZE 2048
+#define LLAMA_CONTEXT_SIZE 512
 class LlamaAdapter {
 public:
     int getVocabSize() const;
