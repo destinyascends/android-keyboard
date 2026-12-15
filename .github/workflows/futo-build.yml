@@ -31,10 +31,10 @@ jobs:
       - name: Build
         env:
           VERSION_CODE: "1000"
-          VERSION_NAME: "2.2.12-rust1"
-        run: ./gradlew assembleStableDebug -s --no-daemon
+          VERSION_NAME: "2.2.12-rust2"
+        run: ./gradlew assembleStableRelease -s --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
-          name: futo-stable-debug
+          name: futo-stable-release
           path: build/outputs/apk/**/*.apk
