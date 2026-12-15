@@ -411,13 +411,7 @@ struct LanguageModelState {
                     if (t.weight < EPS) continue;
                     if (t.token < 0 || t.token >= (int)n_vocab) continue;
 
-                    float *src = llamaAdapter->embeddings.data() +
-                                 (t.token * n_embd);
-                    float weight = t.weight;
-
-                    for (size_t i = 0; i < n_embd; i++) {
-                        mix_f[i] += src[i] * weight;
-                    }
+                    llamaAdapter->addEmbeddingRow(t.token, t.weight, mix_f.data());
 
                     num_added++;
                 }
